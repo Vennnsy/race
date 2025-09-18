@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Drag Race Timer (GPS)</title>
+  <style>
+    body {
+      background: #111;
+      color: #0f0;
+      font-family: monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      flex-direction: column;
+    }
+    h2 { margin-bottom: 20px; }
+    table {
+      border-collapse: collapse;
+      width: 320px;
+    }
+    th, td {
+      border: 1px solid #0f0;
+      padding: 6px;
+      text-align: center;
+    }
+    th { background: #222; }
+    button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 16px;
+      background: #0f0;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #1f1; }
+  </style>
+</head>
+<body>
+
+  <h2>Drag Race Timer (GPS)</h2>
+
+  <table>
+    <tr>
+      <th>Distance</th>
+      <th>Time (s)</th>
+      <th>Speed (kph)</th>
+    </tr>
+    <tr><td>20 m</td><td id="t20">-</td><td id="v20">-</td></tr>
+    <tr><td>100 m</td><td id="t100">-</td><td id="v100">-</td></tr>
+    <tr><td>201 m</td><td id="t201">-</td><td id="v201">-</td></tr>
+    <tr><td>203 m</td><td id="t203">-</td><td id="v203">-</td></tr>
+  </table>
+
+  <button onclick="startRun()">Start</button>
+
+  <script>
+    let startTime, lastTime, lastSpeed = 0, distance = 0;
+    let checkpoints = [20, 100, 201, 203];
+    let recorded = {};
+    let watchId;
+
+    function startRun() {
+      checkpoints.forEach(d => {
+        document.getElementById("t" + d).innerText = "-";
+        document.getElementById("v" + d).innerText = "-";
+      });
+      recorded = {};
+      distance = 0;
+      startTime = null;
+      lastTime = null;
+
+      if (watchId) navigator.geolocation.clearWatch(watchId);
+
+      if (navigator.geolocation) {
+        watchId = navigator.geolocation.watchPosition(updatePos, gpsError, {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 1000
+        });
+      } else {
+        alert("GPS tidak tersedia di browser ini.");
+      }
+    }
+
+    function updatePos(pos) {
+      let speed = pos.coords.speed; // dalam m/s
+      let now = performance.now();
+
+      if (startTime === null) {
+        startTime = now;
+        lastTime = now;
+        return;
+      }
+
+      let deltaT = (now - lastTime) / 1000; // detik
+      lastTime = now;
+
+      if (speed !== null) {
+        distance += speed * deltaT; // m
+        lastSpeed = speed;
+      } else {
+        // fallback kalau speed null (kadang GPS nggak kasih speed)
+        distance += lastSpeed * deltaT;
+      }
+
+      let elapsed = (now - startTime) / 1000;
+
+      checkpoints.forEach(d => {
+        if (distance >= d && !recorded[d]) {
+          recorded[d] = true;
+          document.getElementById("t" + d).innerText = elapsed.toFixed(2);
+          document.getElementById("v" + d).innerText = (lastSpeed * 3.6).toFixed(2);
+        }
+      });
+    }
+
+    function gpsError(err) {
+      console.warn("GPS error:", err);
+    }
+  </script>
+
+</body>
+</html>
